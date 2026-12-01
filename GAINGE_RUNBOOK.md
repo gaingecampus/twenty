@@ -205,8 +205,9 @@ cron 작업이 등록되어 있지 않으면 첫 동기화 이후 새 메일 재
 
 ## CRM Google 로그인 전환
 
-CRM 로그인용 OAuth 클라이언트는 항상 Google Cloud의 `gainge` 프로젝트에서 관리합니다.
-Google Auth Platform의 클라이언트 목록에서 프로젝트 ID와 기존 CRM 웹 클라이언트를 확인합니다.
+CRM 로그인용 OAuth 클라이언트는 항상 Google Cloud의 `gainge.com` 조직에 속한 프로젝트에서 관리합니다.
+운영 CRM용 프로젝트 ID는 `gainge-crm-automation`입니다. 프로젝트 선택기의 **상위 항목 정보**에서
+조직을 확인한 뒤 Google Auth Platform에서 기존 CRM 웹 클라이언트를 확인합니다.
 새 클라이언트가 필요하면 웹 애플리케이션 유형으로 만들고 승인된 리디렉션 URI에
 `https://crm.gainge.com/auth/google/redirect`를 등록합니다.
 다른 CRM 환경은 해당 환경의 공개 서버 주소에 같은 경로를 붙여 등록합니다.
