@@ -28,8 +28,8 @@ export const SignInUpV2StandardContent = ({
     <ModalContent isVerticallyCentered isHorizontallyCentered>
       <AnimatedEaseIn>
         <Logo
-          secondaryLogo={workspacePublicData?.logo}
-          placeholder={workspacePublicData?.displayName}
+          primaryLogo={workspacePublicData?.logo}
+          showBackLink={signInUpStep !== SignInUpStep.Init}
           onClick={onClickOnLogo}
           to={AppPath.SignInUpV2}
         />

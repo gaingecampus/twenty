@@ -27,7 +27,11 @@ export const BackgroundMockNavigationDrawer = ({
   const { t } = useLingui();
 
   return (
-    <NavigationDrawer className={className} title={DEFAULT_WORKSPACE_NAME}>
+    <NavigationDrawer
+      className={className}
+      title={DEFAULT_WORKSPACE_NAME}
+      showHeader={false}
+    >
       {!isMobile && (
         <StyledMainSectionWrapper>
           <NavigationDrawerSection>

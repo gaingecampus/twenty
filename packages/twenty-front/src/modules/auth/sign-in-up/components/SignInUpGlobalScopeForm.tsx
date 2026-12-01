@@ -20,7 +20,6 @@ import {
 import { getAvailableWorkspacePathAndSearchParams } from '@/auth/utils/availableWorkspacesUtils';
 import { authProvidersState } from '@/client-config/states/authProvidersState';
 import { isDDLLockedState } from '@/client-config/states/isDDLLockedState';
-import { DEFAULT_WORKSPACE_LOGO } from '@/ui/navigation/navigation-drawer/constants/DefaultWorkspaceLogo';
 import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
 import { useSetAtomState } from '@/ui/utilities/state/jotai/hooks/useSetAtomState';
 import { isNonEmptyString } from '@sniptt/guards';
@@ -173,9 +172,7 @@ export const SignInUpGlobalScopeForm = () => {
                   <StyledWorkspaceContent>
                     <Avatar
                       placeholder={availableWorkspace.displayName || ''}
-                      avatarUrl={getAbsoluteImageUrl(
-                        availableWorkspace.logo ?? DEFAULT_WORKSPACE_LOGO,
-                      )}
+                      avatarUrl={getAbsoluteImageUrl(availableWorkspace.logo)}
                       size="lg"
                     />
                     <StyledWorkspaceTextContainer>

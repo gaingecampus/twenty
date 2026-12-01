@@ -1,3 +1,4 @@
+import { AppPath } from 'twenty-shared/types';
 import { useSignInUp } from '@/auth/sign-in-up/hooks/useSignInUp';
 import { useSignInUpForm } from '@/auth/sign-in-up/hooks/useSignInUpForm';
 import {
@@ -66,8 +67,9 @@ const StandardContent = ({
     <ModalContent isVerticallyCentered isHorizontallyCentered>
       <AnimatedEaseIn>
         <Logo
-          secondaryLogo={workspacePublicData?.logo}
-          placeholder={workspacePublicData?.displayName}
+          primaryLogo={workspacePublicData?.logo}
+          showBackLink={signInUpStep !== SignInUpStep.Init}
+          to={AppPath.SignInUp}
           onClick={onClickOnLogo}
         />
       </AnimatedEaseIn>

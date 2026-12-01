@@ -27,6 +27,7 @@ export type NavigationDrawerProps = {
   children?: ReactNode;
   className?: string;
   title: string;
+  showHeader?: boolean;
 };
 
 const StyledAnimatedContainer = styled.div<{
@@ -90,6 +91,7 @@ export const NavigationDrawer = ({
   children,
   className,
   title,
+  showHeader = true,
 }: NavigationDrawerProps) => {
   const [isResizing, setIsResizing] = useState(false);
   const isMobile = useIsMobile();
@@ -141,11 +143,12 @@ export const NavigationDrawer = ({
         isResizing={isResizing}
       >
         <StyledContainer isExpanded={isExpanded}>
-          {!isMobile && isSettingsDrawer && title ? (
-            <NavigationDrawerBackButton title={title} />
-          ) : (
-            <NavigationDrawerHeader showCollapseButton />
-          )}
+          {showHeader &&
+            (!isMobile && isSettingsDrawer && title ? (
+              <NavigationDrawerBackButton title={title} />
+            ) : (
+              <NavigationDrawerHeader showCollapseButton />
+            ))}
           {children}
         </StyledContainer>
 

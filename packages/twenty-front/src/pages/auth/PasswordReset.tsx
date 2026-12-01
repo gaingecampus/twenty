@@ -219,8 +219,9 @@ export const PasswordReset = () => {
         <StyledMainContainer>
           <AnimatedEaseIn>
             <Logo
-              secondaryLogo={workspacePublicData?.logo}
-              placeholder={workspacePublicData?.displayName}
+              primaryLogo={workspacePublicData?.logo}
+              to={AppPath.SignInUp}
+              showBackLink
             />
           </AnimatedEaseIn>
           <Title animate>{passwordActionLabel}</Title>
