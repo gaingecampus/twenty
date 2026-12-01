@@ -19,7 +19,7 @@ export const getCashFlowDetailsFilters = (
     and: [
       { sourceHash: { eq: sourceHash } },
       { inclusionStatus: { eq: '포함' } },
-      { expectedDate: { gte: `${today.slice(0, 7)}-01` } },
+      // Unpaid receipts remain available cash even after their due month ends.
       { expectedDate: { lte: getCashFlowMonthEnd(today) } },
     ],
   } as RecordGqlOperationFilter,

@@ -18,27 +18,27 @@ it.each([
   ['2026-12-31', '2026-12-31'],
   ['2027-02-01', '2027-02-28'],
   ['2028-02-01', '2028-02-29'],
-])('limits both forecasts to the month containing %s', (today, monthEnd) => {
-  expect(getCashFlowMonthEnd(today)).toBe(monthEnd);
-  expect(getCashFlowDetailsFilters('backup', today).receipts).toMatchObject({
-    and: expect.arrayContaining([
-      { expectedDate: { gte: `${today.slice(0, 7)}-01` } },
-      { expectedDate: { lte: monthEnd } },
-    ]),
-  });
-  expect(getCashFlowPendingExpenseFilter(today.slice(0, 7))).toEqual({
-    and: [
-      { expenseMonth: { eq: today.slice(0, 7) } },
-      { paidAmount: { amountMicros: { eq: 0 } } },
-      {
-        or: [
-          { sourceRecordType: { is: 'NULL' } },
-          { sourceRecordType: { eq: '' } },
-        ],
-      },
-    ],
-  });
-});
+])(
+  'includes overdue receipts through the month end containing %s',
+  (today, monthEnd) => {
+    expect(getCashFlowMonthEnd(today)).toBe(monthEnd);
+    expect(getCashFlowDetailsFilters('backup', today).receipts).toMatchObject({
+      and: expect.arrayContaining([{ expectedDate: { lte: monthEnd } }]),
+    });
+    expect(getCashFlowPendingExpenseFilter(today.slice(0, 7))).toEqual({
+      and: [
+        { expenseMonth: { eq: today.slice(0, 7) } },
+        { paidAmount: { amountMicros: { eq: 0 } } },
+        {
+          or: [
+            { sourceRecordType: { is: 'NULL' } },
+            { sourceRecordType: { eq: '' } },
+          ],
+        },
+      ],
+    });
+  },
+);
 
 it('switches the upper bound at Korean midnight instead of UTC midnight', () => {
   const today = getCashFlowToday(new Date('2026-10-31T15:00:00Z'));

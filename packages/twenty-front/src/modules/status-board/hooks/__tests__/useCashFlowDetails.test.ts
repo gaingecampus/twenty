@@ -80,7 +80,6 @@ describe('cash flow detail sources', () => {
       and: [
         { sourceHash: { eq: 'backup-a' } },
         { inclusionStatus: { eq: '포함' } },
-        { expectedDate: { gte: '2026-10-01' } },
         { expectedDate: { lte: '2026-10-31' } },
       ],
     });
@@ -107,6 +106,61 @@ describe('cash flow detail sources', () => {
       renderHook(() => useCashFlowDetails('backup-a')).result.current.banks[2]
         .amount,
     ).toBeNull();
+  });
+  it('keeps prior-month unpaid receipts at December rollover and excludes later or inactive backups', () => {
+    jest.setSystemTime(new Date('2026-11-30T15:00:00Z'));
+    const receipts = [
+      { date: '2026-09-30', amount: 10, hash: 'backup-a', status: '포함' },
+      { date: '2026-11-30', amount: 20, hash: 'backup-a', status: '포함' },
+      { date: '2026-12-31', amount: 30, hash: 'backup-a', status: '포함' },
+      { date: '2027-01-01', amount: 40, hash: 'backup-a', status: '포함' },
+      { date: '2026-12-31', amount: 50, hash: 'backup-a', status: '중복 제외' },
+      { date: '2026-12-31', amount: 60, hash: 'old-backup', status: '포함' },
+    ];
+    (useAggregateRecords as jest.Mock).mockImplementation(
+      ({ filter, recordGqlFieldsAggregate }) => {
+        if (!recordGqlFieldsAggregate.outstandingAmount) {
+          return { data: { [TOTAL]: { COUNT: 0 } }, loading: false, refetch };
+        }
+        const selected = receipts.filter((receipt) =>
+          filter.and.every(
+            (condition: Record<string, Record<string, string>>) => {
+              if (condition.sourceHash !== undefined)
+                return receipt.hash === condition.sourceHash.eq;
+              if (condition.inclusionStatus !== undefined)
+                return receipt.status === condition.inclusionStatus.eq;
+              if (condition.expectedDate?.gte)
+                return receipt.date >= condition.expectedDate.gte;
+              if (condition.expectedDate?.lte)
+                return receipt.date <= condition.expectedDate.lte;
+              return false;
+            },
+          ),
+        );
+        return {
+          data: {
+            [TOTAL]: { COUNT: selected.length },
+            outstandingAmount: {
+              SUM: selected.reduce(
+                (total, receipt) => total + receipt.amount * 1_000_000,
+                0,
+              ),
+            },
+          },
+          loading: false,
+          refetch,
+        };
+      },
+    );
+    const { result } = renderHook(() => useCashFlowDetails('backup-a'));
+    expect(result.current.incomingAmount).toBe(60);
+    expect(result.current.filters.receipts).toEqual({
+      and: [
+        { sourceHash: { eq: 'backup-a' } },
+        { inclusionStatus: { eq: '포함' } },
+        { expectedDate: { lte: '2026-12-31' } },
+      ],
+    });
   });
   it('keeps the last retained balance when a bank has no current-month transactions', () => {
     (useFindManyRecords as jest.Mock).mockReturnValue({

@@ -196,7 +196,7 @@ const CashFlowValues = ({
       label: '입금예정액',
       amount: balance.incoming,
       Icon: getIcon('IconArrowDownLeft'),
-      description: `CRM 입금예정액 DB에서 예정일이 이번 달 1일부터 말일까지인 집계 대상 미입금액을 합산합니다. 이번 달 안에서 예정일이 지난 항목도 포함합니다. 예정일 미입력·완료·중복 제외 항목은 제외합니다. 금액을 클릭하면 같은 조건의 상세 내역을 볼 수 있습니다. 백업 기준: ${formatDate(row?.capturedAt)}`,
+      description: `최신 백업에 연결된 CRM 입금예정액 중 예정일이 이번 달 말일까지인 집계 대상 미입금액을 합산합니다. 이전 달에 받지 못한 미수금도 포함하며, 다음 달 이후 예정분과 예정일 미입력·완료·중복 제외 항목은 제외합니다. 금액을 클릭하면 같은 조건의 상세 내역을 볼 수 있습니다. 백업 기준: ${formatDate(row?.capturedAt)}`,
     },
     {
       label: '지출대기액',
