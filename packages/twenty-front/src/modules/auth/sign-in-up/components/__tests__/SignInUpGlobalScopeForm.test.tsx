@@ -64,7 +64,7 @@ jest.mock(
 );
 
 jest.mock('@/auth/sign-in-up/components/internal/SignInUpWithGoogle', () => ({
-  SignInUpWithGoogle: () => null,
+  SignInUpWithGoogle: () => <button>Continue with Google</button>,
 }));
 
 jest.mock(
@@ -76,11 +76,44 @@ jest.mock(
 
 dynamicActivate(SOURCE_LOCALE);
 
+const renderForm = () => {
+  render(
+    <MockedProvider mocks={[]}>
+      <JotaiProvider store={jotaiStore}>
+        <ThemeProvider colorScheme="light">
+          <I18nProvider i18n={i18n}>
+            <SignInUpGlobalScopeForm />
+          </I18nProvider>
+        </ThemeProvider>
+      </JotaiProvider>
+    </MockedProvider>,
+  );
+};
+
 describe('SignInUpGlobalScopeForm', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     resetJotaiStore();
     handleResetPasswordMock.mockReturnValue(resetPasswordClickMock);
+  });
+
+  it('offers Google without a password form or reset link when password login is disabled', () => {
+    jotaiStore.set(signInUpStepState.atom, SignInUpStep.Password);
+    jotaiStore.set(authProvidersState.atom, {
+      google: true,
+      magicLink: false,
+      microsoft: false,
+      password: false,
+      sso: [],
+    });
+
+    renderForm();
+
+    expect(
+      screen.getByRole('button', { name: 'Continue with Google' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('credentials-form')).not.toBeInTheDocument();
+    expect(screen.queryByText('Forgot your password?')).not.toBeInTheDocument();
   });
 
   it('renders forgot-password link on password step and triggers reset callback', () => {
@@ -93,17 +126,7 @@ describe('SignInUpGlobalScopeForm', () => {
       sso: [],
     });
 
-    render(
-      <MockedProvider mocks={[]}>
-        <JotaiProvider store={jotaiStore}>
-          <ThemeProvider colorScheme="light">
-            <I18nProvider i18n={i18n}>
-              <SignInUpGlobalScopeForm />
-            </I18nProvider>
-          </ThemeProvider>
-        </JotaiProvider>
-      </MockedProvider>,
-    );
+    renderForm();
 
     const forgotPasswordLink = screen.getByText('Forgot your password?');
 

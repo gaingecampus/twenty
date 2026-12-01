@@ -203,6 +203,27 @@ twenty-server:worker
 
 cron 작업이 등록되어 있지 않으면 첫 동기화 이후 새 메일 재수집이 주기적으로 실행되지 않을 수 있습니다.
 
+## CRM Google 로그인 전환
+
+CRM 로그인용 OAuth 클라이언트는 항상 Google Cloud의 `gainge` 프로젝트에서 관리합니다.
+Google Auth Platform의 클라이언트 목록에서 프로젝트 ID와 기존 CRM 웹 클라이언트를 확인합니다.
+새 클라이언트가 필요하면 웹 애플리케이션 유형으로 만들고 승인된 리디렉션 URI에
+`https://crm.gainge.com/auth/google/redirect`를 등록합니다.
+다른 CRM 환경은 해당 환경의 공개 서버 주소에 같은 경로를 붙여 등록합니다.
+기존 메일·캘린더 연동이 같은 클라이언트를 사용하면 기존 리디렉션 URI도 유지합니다.
+
+1. CRM **Admin Panel → Config Variables**에서 `AUTH_GOOGLE_CLIENT_ID`,
+   `AUTH_GOOGLE_CLIENT_SECRET`, `AUTH_GOOGLE_CALLBACK_URL`을 설정하고 `AUTH_GOOGLE_ENABLED`를 켭니다.
+   Google이 돌려주는 주소와 CRM 콜백 URL은 정확히 일치해야 합니다.
+2. 각 대상 워크스페이스의 보안 설정에서 Google 로그인을 켭니다. 기존 회원의 CRM 이메일과
+   Google 기본 이메일을 대조합니다. 이메일 대소문자는 구분하지 않습니다. 주소가 다른 회원은
+   본인 확인 후 기존 CRM 계정의 주소를 맞춥니다. Gmail 또는 Google Workspace가 관리하는 주소로
+   로그인하면 CRM은 기존 사용자 ID로 세션을 발급합니다.
+3. 기존 관리자 세션을 열어 둔 상태에서 별도 브라우저로 관리자와 일반 회원의 Google 로그인을
+   확인합니다. 기존 워크스페이스, 역할, 담당 레코드가 보이는지 확인한 뒤 **Config Variables**에서
+   `AUTH_PASSWORD_ENABLED`를 끕니다. 새 세션에서 Google 로그인과 비밀번호 폼 제거를 확인합니다.
+   전환 중 접근에 문제가 생기면 관리자 세션에서 이 값을 다시 켤 수 있습니다.
+
 ## EC2 자동 배포 메모
 
 `gainge` 브랜치에 push하면 GitHub Actions의 `Deploy EC2` 워크플로우가 자동으로 실행됩니다.

@@ -65,7 +65,7 @@ export const SignInUpWorkspaceScopeForm = () => {
           </FormProvider>
         )}
       </StyledOnboardingContentContainer>
-      {signInUpStep === SignInUpStep.Password && (
+      {providers.password && signInUpStep === SignInUpStep.Password && (
         <ClickToActionLink
           onClick={handleResetPassword(form.getValues('email'))}
         >
