@@ -42,6 +42,9 @@ const twentyConfigServiceGetMock = jest.fn();
 
 describe('AuthService', () => {
   let service: AuthService;
+  const generateWorkspaceAgnosticToken = jest.fn();
+  const generateRefreshToken = jest.fn();
+  const findUserByEmailWithWorkspaces = jest.fn();
   let userService: UserService;
   let workspaceRepository: Repository<WorkspaceEntity>;
   let userRepository: Repository<UserEntity>;
@@ -90,11 +93,11 @@ describe('AuthService', () => {
         },
         {
           provide: DomainServerConfigService,
-          useValue: {},
+          useValue: { buildBaseUrl: () => new URL('https://crm.example.com') },
         },
         {
           provide: WorkspaceAgnosticTokenService,
-          useValue: {},
+          useValue: { generateWorkspaceAgnosticToken },
         },
         {
           provide: GuardRedirectService,
@@ -123,7 +126,7 @@ describe('AuthService', () => {
         },
         {
           provide: RefreshTokenService,
-          useValue: {},
+          useValue: { generateRefreshToken },
         },
         {
           provide: UserWorkspaceService,
@@ -136,6 +139,7 @@ describe('AuthService', () => {
         {
           provide: UserService,
           useValue: {
+            findUserByEmailWithWorkspaces,
             hasUserAccessToWorkspaceOrThrow: jest.fn(),
           },
         },
@@ -216,6 +220,32 @@ describe('AuthService', () => {
   beforeEach(() => {
     twentyConfigServiceGetMock.mockReturnValue(false);
     signInUpServiceMock.validatePassword.mockClear();
+  });
+
+  it('uses the existing CRM user ID on Google sign-in with the same email', async () => {
+    const user = { id: 'existing-crm-user', email: 'member@example.com' };
+    findUserByEmailWithWorkspaces.mockResolvedValueOnce(user);
+
+    await service.signInUpWithSocialSSO(
+      {
+        email: 'Member@Example.com',
+        picture: null,
+        action: 'list-available-workspaces',
+      },
+      AuthProviderEnum.Google,
+    );
+
+    expect(findUserByEmailWithWorkspaces).toHaveBeenCalledWith(user.email);
+    expect(generateWorkspaceAgnosticToken).toHaveBeenCalledWith({
+      userId: user.id,
+      authProvider: AuthProviderEnum.Google,
+    });
+    expect(generateRefreshToken).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: user.id,
+        authProvider: AuthProviderEnum.Google,
+      }),
+    );
   });
 
   it('should be defined', async () => {

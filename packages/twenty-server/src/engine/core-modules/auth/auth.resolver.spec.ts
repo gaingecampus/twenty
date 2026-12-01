@@ -1,4 +1,5 @@
 import { type CanActivate } from '@nestjs/common';
+import { GUARDS_METADATA } from '@nestjs/common/constants';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 
@@ -6,6 +7,7 @@ import { ApiKeyService } from 'src/engine/core-modules/api-key/services/api-key.
 import { AppTokenEntity } from 'src/engine/core-modules/app-token/app-token.entity';
 import { EventLogEmitterService } from 'src/engine/core-modules/event-logs/emit/event-log-emitter.service';
 import { ImpersonationAuthorizationService } from 'src/engine/core-modules/impersonation/services/impersonation-authorization.service';
+import { PasswordProviderEnabledGuard } from 'src/engine/core-modules/auth/guards/password-provider-enabled.guard';
 import { SignInUpService } from 'src/engine/core-modules/auth/services/sign-in-up.service';
 import { AccessTokenService } from 'src/engine/core-modules/auth/token/services/access-token.service';
 import { RefreshTokenService } from 'src/engine/core-modules/auth/token/services/refresh-token.service';
@@ -36,6 +38,8 @@ import { TransientTokenService } from './token/services/transient-token.service'
 
 describe('AuthResolver', () => {
   let resolver: AuthResolver;
+  let passwordGuard: PasswordProviderEnabledGuard;
+  const getConfig = jest.fn();
   const mock_CaptchaGuard: CanActivate = { canActivate: jest.fn(() => true) };
 
   beforeEach(async () => {
@@ -148,7 +152,7 @@ describe('AuthResolver', () => {
         },
         {
           provide: TwentyConfigService,
-          useValue: {},
+          useValue: { get: getConfig },
         },
         {
           provide: EventLogEmitterService,
@@ -165,6 +169,28 @@ describe('AuthResolver', () => {
       .compile();
 
     resolver = module.get<AuthResolver>(AuthResolver);
+    passwordGuard = module.get(PasswordProviderEnabledGuard);
+  });
+
+  it.each([
+    'getLoginTokenFromCredentials',
+    'signIn',
+    'signUp',
+    'signUpInWorkspace',
+    'emailPasswordResetLink',
+    'updatePasswordViaResetToken',
+    'validatePasswordResetToken',
+  ] as const)('enforces the instance password setting on %s', (method) => {
+    expect(Reflect.getMetadata(GUARDS_METADATA, resolver[method])).toContain(
+      PasswordProviderEnabledGuard,
+    );
+    getConfig.mockReturnValue(false);
+    expect(() => passwordGuard.canActivate()).toThrow(
+      'Password authentication is disabled',
+    );
+    expect(getConfig).toHaveBeenCalledWith('AUTH_PASSWORD_ENABLED');
+    getConfig.mockReturnValue(true);
+    expect(passwordGuard.canActivate()).toBe(true);
   });
 
   it('should be defined', () => {

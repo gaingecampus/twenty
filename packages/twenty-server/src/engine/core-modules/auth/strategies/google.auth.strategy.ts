@@ -86,6 +86,18 @@ export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
       );
     }
 
+    // Google can attest current mailbox ownership for Gmail and Workspace.
+    // Other Google accounts may have verified a third-party address long ago.
+    if (
+      !firstVerifiedEmail.toLowerCase().endsWith('@gmail.com') &&
+      !profile._json.hd
+    ) {
+      throw new AuthException(
+        'Use a Gmail or Google Workspace account to sign in',
+        AuthExceptionCode.OAUTH_ACCESS_DENIED,
+      );
+    }
+
     const user: GoogleRequest['user'] = {
       email: firstVerifiedEmail,
       firstName: name?.givenName,

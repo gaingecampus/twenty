@@ -41,6 +41,7 @@ import { ValidatePasswordResetTokenDTO } from 'src/engine/core-modules/auth/dto/
 import { ValidatePasswordResetTokenInput } from 'src/engine/core-modules/auth/dto/validate-password-reset-token.input';
 import { VerifyEmailAndGetLoginTokenDTO } from 'src/engine/core-modules/auth/dto/verify-email-and-get-login-token.dto';
 import { AuthGraphqlApiExceptionFilter } from 'src/engine/core-modules/auth/filters/auth-graphql-api-exception.filter';
+import { PasswordProviderEnabledGuard } from 'src/engine/core-modules/auth/guards/password-provider-enabled.guard';
 import { ResetPasswordService } from 'src/engine/core-modules/auth/services/reset-password.service';
 import { SignInUpService } from 'src/engine/core-modules/auth/services/sign-in-up.service';
 import { AccessTokenService } from 'src/engine/core-modules/auth/token/services/access-token.service';
@@ -189,7 +190,12 @@ export class AuthResolver {
   }
 
   @Mutation(() => LoginTokenDTO)
-  @UseGuards(CaptchaGuard, PublicEndpointGuard, NoPermissionGuard)
+  @UseGuards(
+    PasswordProviderEnabledGuard,
+    CaptchaGuard,
+    PublicEndpointGuard,
+    NoPermissionGuard,
+  )
   async getLoginTokenFromCredentials(
     @Args()
     getLoginTokenFromCredentialsInput: UserCredentialsInput,
@@ -224,7 +230,12 @@ export class AuthResolver {
   }
 
   @Mutation(() => AvailableWorkspacesAndAccessTokensDTO)
-  @UseGuards(CaptchaGuard, PublicEndpointGuard, NoPermissionGuard)
+  @UseGuards(
+    PasswordProviderEnabledGuard,
+    CaptchaGuard,
+    PublicEndpointGuard,
+    NoPermissionGuard,
+  )
   async signIn(
     @Args()
     userCredentials: UserCredentialsInput,
@@ -391,7 +402,12 @@ export class AuthResolver {
   }
 
   @Mutation(() => AvailableWorkspacesAndAccessTokensDTO)
-  @UseGuards(CaptchaGuard, PublicEndpointGuard, NoPermissionGuard)
+  @UseGuards(
+    PasswordProviderEnabledGuard,
+    CaptchaGuard,
+    PublicEndpointGuard,
+    NoPermissionGuard,
+  )
   async signUp(
     @Args() signUpInput: UserCredentialsInput,
   ): Promise<AvailableWorkspacesAndAccessTokensDTO> {
@@ -445,7 +461,12 @@ export class AuthResolver {
   }
 
   @Mutation(() => SignUpDTO)
-  @UseGuards(CaptchaGuard, PublicEndpointGuard, NoPermissionGuard)
+  @UseGuards(
+    PasswordProviderEnabledGuard,
+    CaptchaGuard,
+    PublicEndpointGuard,
+    NoPermissionGuard,
+  )
   async signUpInWorkspace(
     @Args() signUpInput: SignUpInput,
     @AuthProvider() authProvider: AuthProviderEnum,
@@ -889,7 +910,11 @@ export class AuthResolver {
   }
 
   @Mutation(() => EmailPasswordResetLinkDTO)
-  @UseGuards(PublicEndpointGuard, NoPermissionGuard)
+  @UseGuards(
+    PasswordProviderEnabledGuard,
+    PublicEndpointGuard,
+    NoPermissionGuard,
+  )
   async emailPasswordResetLink(
     @Args() emailPasswordResetInput: EmailPasswordResetLinkInput,
     @Context() context: I18nContext,
@@ -908,7 +933,11 @@ export class AuthResolver {
   }
 
   @Mutation(() => InvalidatePasswordDTO)
-  @UseGuards(PublicEndpointGuard, NoPermissionGuard)
+  @UseGuards(
+    PasswordProviderEnabledGuard,
+    PublicEndpointGuard,
+    NoPermissionGuard,
+  )
   async updatePasswordViaResetToken(
     @Args()
     { passwordResetToken, newPassword }: UpdatePasswordViaResetTokenInput,
@@ -924,7 +953,11 @@ export class AuthResolver {
   }
 
   @Query(() => ValidatePasswordResetTokenDTO)
-  @UseGuards(PublicEndpointGuard, NoPermissionGuard)
+  @UseGuards(
+    PasswordProviderEnabledGuard,
+    PublicEndpointGuard,
+    NoPermissionGuard,
+  )
   async validatePasswordResetToken(
     @Args() args: ValidatePasswordResetTokenInput,
   ): Promise<ValidatePasswordResetTokenDTO> {
