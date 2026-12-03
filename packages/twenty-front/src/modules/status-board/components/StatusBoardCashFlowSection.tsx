@@ -196,7 +196,7 @@ const CashFlowValues = ({
       label: '입금예정액',
       amount: balance.incoming,
       Icon: getIcon('IconArrowDownLeft'),
-      description: `최신 백업에 연결된 CRM 입금예정액 중 예정일이 이번 달 말일까지인 집계 대상 미입금액을 합산합니다. 이전 달에 받지 못한 미수금도 포함하며, 다음 달 이후 예정분과 예정일 미입력·완료·중복 제외 항목은 제외합니다. 금액을 클릭하면 같은 조건의 상세 내역을 볼 수 있습니다. 백업 기준: ${formatDate(row?.capturedAt)}`,
+      description: `최신 백업에 연결된 CRM 입금예정액 중 예정일이 이번 달 말일까지인 집계 대상 미입금액을 합산합니다. 이전 달에 받지 못한 미수금도 포함합니다. 연결된 CRM 입금 거래가 입금 완료인 항목은 백업 상태와 관계없이 제외하며, 부분 입금은 백업에 기록된 남은 미수금으로 집계합니다. 다음 달 이후 예정분과 예정일 미입력·완료·중복 제외 항목은 제외합니다. 금액을 클릭하면 같은 조건의 상세 내역을 볼 수 있습니다. 백업 기준: ${formatDate(row?.capturedAt)}`,
     },
     {
       label: '지출대기액',
@@ -420,6 +420,7 @@ export const StatusBoardCashFlowSection = ({
     [
       'sourceHash',
       'outstandingAmount',
+      'deposit',
       'inclusionStatus',
       'companyName',
       'expectedDate',

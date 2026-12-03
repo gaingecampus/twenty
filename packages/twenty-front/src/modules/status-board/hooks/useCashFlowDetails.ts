@@ -1,3 +1,4 @@
+import { useCashFlowPaidReceipts } from '@/status-board/hooks/useCashFlowPaidReceipts';
 import { getCashFlowToday } from '@/status-board/utils/getCashFlowToday';
 import { getCashFlowMonthEnd } from '@/status-board/utils/getCashFlowMonthEnd';
 import { useAggregateRecords } from '@/object-record/hooks/useAggregateRecords';
@@ -55,12 +56,23 @@ export const useCashFlowDetails = (
   sourceHash: string,
   today = getCashFlowToday(),
 ) => {
-  const filters = getCashFlowDetailsFilters(sourceHash, today);
+  const baseFilters = getCashFlowDetailsFilters(sourceHash, today);
+  const paid = useCashFlowPaidReceipts(baseFilters.receipts);
+  const filters = {
+    ...baseFilters,
+    receipts:
+      paid.ids.length === 0
+        ? baseFilters.receipts
+        : {
+            and: [baseFilters.receipts, { not: { id: { in: paid.ids } } }],
+          },
+  };
   const shinhan = useLatestBankTransaction('shinhan');
   const kb = useLatestBankTransaction('kb');
   const nh = useLatestBankTransaction('nh');
   const incoming = useAggregateRecords({
     objectNameSingular: 'expectedReceipt',
+    skip: paid.loading || Boolean(paid.error),
     filter: filters.receipts,
     recordGqlFieldsAggregate: {
       [FIELD_FOR_TOTAL_COUNT_AGGREGATE_OPERATION]: [AggregateOperations.COUNT],
@@ -69,6 +81,7 @@ export const useCashFlowDetails = (
   });
   const invalid = useAggregateRecords({
     objectNameSingular: 'expectedReceipt',
+    skip: paid.loading || Boolean(paid.error),
     filter: {
       and: [
         filters.receipts,
@@ -86,13 +99,19 @@ export const useCashFlowDetails = (
     },
   });
   const loading =
+    paid.loading ||
     shinhan.loading ||
     kb.loading ||
     nh.loading ||
     incoming.loading ||
     invalid.loading;
   const error =
-    shinhan.error ?? kb.error ?? nh.error ?? incoming.error ?? invalid.error;
+    paid.error ??
+    shinhan.error ??
+    kb.error ??
+    nh.error ??
+    incoming.error ??
+    invalid.error;
   const count =
     incoming.data?.[FIELD_FOR_TOTAL_COUNT_AGGREGATE_OPERATION]?.COUNT;
   const invalidCount =
@@ -120,13 +139,15 @@ export const useCashFlowDetails = (
       { name: '국민', amount: kb.amount, date: kb.row?.transactionAt },
       { name: '농협', amount: nh.amount, date: nh.row?.transactionAt },
     ],
-    refetch: () =>
-      Promise.all([
+    refetch: async () => {
+      await paid.refetch();
+      return Promise.all([
         shinhan.refetch(),
         kb.refetch(),
         nh.refetch(),
         incoming.refetch(),
         invalid.refetch(),
-      ]),
+      ]);
+    },
   };
 };

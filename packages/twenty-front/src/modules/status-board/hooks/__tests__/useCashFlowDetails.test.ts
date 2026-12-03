@@ -1,3 +1,4 @@
+import { useCashFlowPaidReceipts } from '@/status-board/hooks/useCashFlowPaidReceipts';
 import { renderHook } from '@testing-library/react';
 import { useAggregateRecords } from '@/object-record/hooks/useAggregateRecords';
 import { useFindManyRecords } from '@/object-record/hooks/useFindManyRecords';
@@ -11,6 +12,10 @@ jest.mock('@/object-record/hooks/useFindManyRecords', () => ({
   useFindManyRecords: jest.fn(),
 }));
 
+jest.mock('@/status-board/hooks/useCashFlowPaidReceipts', () => ({
+  useCashFlowPaidReceipts: jest.fn(),
+}));
+
 describe('cash flow detail sources', () => {
   const refetch = jest.fn().mockResolvedValue({});
   let missingBank = false;
@@ -21,6 +26,12 @@ describe('cash flow detail sources', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    (useCashFlowPaidReceipts as jest.Mock).mockReturnValue({
+      ids: [],
+      loading: false,
+      error: undefined,
+      refetch,
+    });
     jest.useFakeTimers().setSystemTime(new Date('2026-10-27T15:00:00Z'));
     missingBank = false;
     conflictingBank = false;
@@ -100,6 +111,87 @@ describe('cash flow detail sources', () => {
     rerender();
     expect(result.current.incomingAmount).toBe(225);
   });
+  it('excludes exact linked paid receipt IDs from both totals and details', () => {
+    (useCashFlowPaidReceipts as jest.Mock).mockReturnValue({
+      ids: ['paid-first-installment'],
+      loading: false,
+      refetch,
+    });
+    const { result } = renderHook(() => useCashFlowDetails('backup-a'));
+    expect(result.current.filters.receipts).toEqual({
+      and: [
+        expect.objectContaining({ and: expect.any(Array) }),
+        { not: { id: { in: ['paid-first-installment'] } } },
+      ],
+    });
+    expect(useAggregateRecords).toHaveBeenCalledWith(
+      expect.objectContaining({
+        filter: result.current.filters.receipts,
+        skip: false,
+      }),
+    );
+  });
+  it('removes the four paid installments but preserves another installment and partial outstanding', () => {
+    const paidIds = ['paid-a', 'paid-b', 'paid-c', 'paid-d'];
+    (useCashFlowPaidReceipts as jest.Mock).mockReturnValue({
+      ids: paidIds,
+      loading: false,
+      refetch,
+    });
+    const receipts = [
+      { id: 'paid-a', outstanding: 6600000 },
+      { id: 'paid-b', outstanding: 6000000 },
+      { id: 'paid-c', outstanding: 1650000 },
+      { id: 'paid-d', outstanding: 3960000 },
+      { id: 'same-company-next-installment', outstanding: 4400000 },
+      { id: 'partial-payment', outstanding: 1500000 },
+    ];
+    (useAggregateRecords as jest.Mock).mockImplementation(
+      ({ filter, recordGqlFieldsAggregate }) => {
+        if (!recordGqlFieldsAggregate.outstandingAmount)
+          return { data: { [TOTAL]: { COUNT: 0 } }, loading: false, refetch };
+        const excluded = filter.and[1].not.id.in;
+        const remaining = receipts.filter(
+          (receipt) => !excluded.includes(receipt.id),
+        );
+        return {
+          data: {
+            [TOTAL]: { COUNT: remaining.length },
+            outstandingAmount: {
+              SUM: String(
+                remaining.reduce(
+                  (total, receipt) => total + receipt.outstanding,
+                  0,
+                ) * 1000000,
+              ),
+            },
+          },
+          loading: false,
+          refetch,
+        };
+      },
+    );
+    const { result } = renderHook(() => useCashFlowDetails('backup-a'));
+    expect(result.current.incomingAmount).toBe(5900000);
+  });
+  it.each([
+    { loading: true, error: undefined },
+    { loading: false, error: new Error('Deposit permission denied') },
+  ])(
+    'does not publish totals before paid-state verification succeeds: %p',
+    (state) => {
+      (useCashFlowPaidReceipts as jest.Mock).mockReturnValue({
+        ids: [],
+        ...state,
+        refetch,
+      });
+      const { result } = renderHook(() => useCashFlowDetails('backup-a'));
+      expect(result.current.incomingAmount).toBeNull();
+      expect(useAggregateRecords).toHaveBeenCalledWith(
+        expect.objectContaining({ skip: true }),
+      );
+    },
+  );
   it('does not replace missing bank data with zero', () => {
     missingBank = true;
     expect(
@@ -251,10 +343,10 @@ describe('cash flow detail sources', () => {
         .incomingAmount,
     ).toBeNull();
   });
-  it('refreshes all three banks and both incoming checks', async () => {
+  it('refreshes paid status, all three banks and both incoming checks', async () => {
     await renderHook(() =>
       useCashFlowDetails('backup-a'),
     ).result.current.refetch();
-    expect(refetch).toHaveBeenCalledTimes(5);
+    expect(refetch).toHaveBeenCalledTimes(6);
   });
 });
