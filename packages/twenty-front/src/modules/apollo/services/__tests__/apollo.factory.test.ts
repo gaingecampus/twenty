@@ -3,6 +3,8 @@ import { CombinedGraphQLErrors } from '@apollo/client/errors';
 import fetchMock, { enableFetchMocks } from 'jest-fetch-mock';
 
 import { ApolloFactory, type Options } from '@/apollo/services/apollo.factory';
+import { getTokenPair } from '@/apollo/utils/getTokenPair';
+import { renewToken } from '@/auth/services/AuthService';
 import { CUSTOM_WORKSPACE_APPLICATION_MOCK } from '@/object-metadata/hooks/__tests__/constants/CustomWorkspaceApplicationMock.test.constant';
 import {
   AUTO_SELECT_FAST_MODEL_ID,
@@ -102,8 +104,7 @@ const createMockOptions = (): Options => ({
   appVersion: '1.0.0',
 });
 
-const makeRequest = async () => {
-  const options = createMockOptions();
+const makeRequest = async (options = createMockOptions()) => {
   const apolloFactory = new ApolloFactory(options);
 
   const client = apolloFactory.getClient();
@@ -134,6 +135,87 @@ describe('ApolloFactory', () => {
     const options = createMockOptions();
     const apolloFactory = new ApolloFactory(options);
     expect(apolloFactory).toBeInstanceOf(ApolloFactory);
+  });
+
+  describe('session renewal', () => {
+    const unauthorized = {
+      message: 'Unauthorized',
+      extensions: { code: 'UNAUTHENTICATED' },
+    };
+    const rejectedToken = new CombinedGraphQLErrors({
+      errors: [unauthorized],
+    });
+
+    beforeEach(() => {
+      fetchMock.mockResponse(JSON.stringify({ errors: [unauthorized] }));
+    });
+
+    it.each([
+      [
+        'temporary outage',
+        new CombinedGraphQLErrors({
+          errors: [
+            {
+              message: 'Unavailable',
+              extensions: { code: 'INTERNAL_SERVER_ERROR' },
+            },
+          ],
+        }),
+        false,
+      ],
+      ['revoked refresh token', rejectedToken, true],
+    ] as const)('%s', async (_description, error, shouldSignOut) => {
+      jest.mocked(renewToken).mockRejectedValueOnce(error);
+      const onUnauthenticatedError = jest.fn();
+
+      await expect(
+        makeRequest({ ...createMockOptions(), onUnauthenticatedError }),
+      ).rejects.toThrow();
+      expect(onUnauthenticatedError).toHaveBeenCalledTimes(
+        shouldSignOut ? 1 : 0,
+      );
+    });
+
+    it('preserves the session across a lost connection and renews on the next request', async () => {
+      const mockRenew = jest.mocked(renewToken);
+      for (let attempt = 0; attempt < 4; attempt++) {
+        mockRenew.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+      }
+      const options = {
+        ...createMockOptions(),
+        onUnauthenticatedError: jest.fn(),
+        onTokenPairChange: jest.fn(),
+      };
+      await expect(makeRequest(options)).rejects.toThrow();
+      expect(options.onUnauthenticatedError).not.toHaveBeenCalled();
+      fetchMock.mockResponseOnce(JSON.stringify({ errors: [unauthorized] }));
+      fetchMock.mockResponseOnce(
+        JSON.stringify({ data: { trackAnalytics: { success: true } } }),
+      );
+      await makeRequest(options);
+      expect(options.onTokenPairChange).toHaveBeenCalledTimes(1);
+    }, 15000);
+
+    it('ignores a rejection after another tab rotates the refresh token', async () => {
+      const original = getTokenPair()!;
+      const mockGetPair = jest.mocked(getTokenPair);
+      const onUnauthenticatedError = jest.fn();
+      jest.mocked(renewToken).mockImplementationOnce(async () => {
+        mockGetPair.mockReturnValue({
+          ...original,
+          refreshToken: { ...original.refreshToken, token: 'rotated' },
+        });
+        throw rejectedToken;
+      });
+      try {
+        await expect(
+          makeRequest({ ...createMockOptions(), onUnauthenticatedError }),
+        ).rejects.toThrow();
+        expect(onUnauthenticatedError).not.toHaveBeenCalled();
+      } finally {
+        mockGetPair.mockReturnValue(original);
+      }
+    });
   });
 
   it('should initialize with the correct workspace member', () => {

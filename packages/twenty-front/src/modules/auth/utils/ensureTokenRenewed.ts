@@ -26,15 +26,13 @@ export const ensureTokenRenewed = (
   const refreshTokenSnapshot = tokenPair.refreshToken.token;
 
   renewalPromise = retryWithBackoff(
-    () =>
-      renewToken(
-        `${REACT_APP_SERVER_BASE_URL}/metadata`,
-        store.get(tokenPairState.atom),
-      ),
+    () => renewToken(`${REACT_APP_SERVER_BASE_URL}/metadata`, tokenPair),
     {
       maxRetries: TOKEN_RENEWAL_MAX_RETRIES,
       baseDelayMs: TOKEN_RENEWAL_RETRY_DELAY_MS,
-      shouldRetry: () => isDefined(store.get(tokenPairState.atom)),
+      shouldRetry: () =>
+        store.get(tokenPairState.atom)?.refreshToken?.token ===
+        refreshTokenSnapshot,
     },
   )
     .then((tokens) => {

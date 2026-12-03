@@ -159,21 +159,42 @@ export class ApolloFactory implements ApolloManager {
         },
       });
 
-      const attemptTokenRenewal = async (): Promise<void> => {
-        const graphqlUri = `${REACT_APP_SERVER_BASE_URL}/metadata`;
+      const attemptTokenRenewal = async (pair: AuthTokenPair) => {
+        const isCurrentSession = () =>
+          getTokenPair()?.refreshToken?.token === pair.refreshToken.token;
 
-        const tokens = await retryWithBackoff(
-          () => renewToken(graphqlUri, getTokenPair()),
-          {
-            maxRetries: TOKEN_RENEWAL_MAX_RETRIES,
-            baseDelayMs: TOKEN_RENEWAL_RETRY_DELAY_MS,
-            shouldRetry: (error) =>
-              !CombinedGraphQLErrors.is(error) && isDefined(getTokenPair()),
-          },
-        );
+        try {
+          const tokens = await retryWithBackoff(
+            () => renewToken(`${REACT_APP_SERVER_BASE_URL}/metadata`, pair),
+            {
+              maxRetries: TOKEN_RENEWAL_MAX_RETRIES,
+              baseDelayMs: TOKEN_RENEWAL_RETRY_DELAY_MS,
+              shouldRetry: (error) =>
+                !CombinedGraphQLErrors.is(error) && isCurrentSession(),
+            },
+          );
 
-        if (isDefined(tokens)) {
+          if (!isDefined(tokens) || !isCurrentSession()) return false;
+
           onTokenPairChange?.(tokens);
+          return true;
+        } catch (error) {
+          // A failed connection or an unavailable server cannot confirm that
+          // the refresh token is invalid. Keep it for the next request.
+          const rejectedRefreshToken =
+            (ServerError.is(error) && error.statusCode === 401) ||
+            (CombinedGraphQLErrors.is(error) &&
+              error.errors.some(({ extensions }) =>
+                ['UNAUTHENTICATED', 'FORBIDDEN', 'BAD_USER_INPUT'].includes(
+                  String(extensions?.code),
+                ),
+              ));
+
+          if (rejectedRefreshToken && isCurrentSession()) {
+            onUnauthenticatedError?.();
+          }
+
+          return false;
         }
       };
 
@@ -182,27 +203,18 @@ export class ApolloFactory implements ApolloManager {
         forward: ApolloLink.ForwardFunction,
         error: ErrorLike,
       ) => {
-        if (!getTokenPair()) {
+        const pair = getTokenPair();
+
+        if (!pair?.refreshToken?.token) {
           onUnauthenticatedError?.();
 
           return throwError(() => error);
         }
 
         if (!renewalPromise) {
-          renewalPromise = attemptTokenRenewal()
-            .then(() => true)
-            .catch(() => {
-              // oxlint-disable-next-line no-console
-              console.log(
-                'Failed to renew token after retries, triggering unauthenticated error',
-              );
-              onUnauthenticatedError?.();
-
-              return false;
-            })
-            .finally(() => {
-              renewalPromise = null;
-            });
+          renewalPromise = attemptTokenRenewal(pair).finally(() => {
+            renewalPromise = null;
+          });
         }
 
         return from(renewalPromise).pipe(
